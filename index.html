@@ -41,6 +41,13 @@
 --green-selected-border: #ffffff; --green-selected-ring: rgba(69, 163, 75, 0.45);
 --blue-bg: #3f8ddd; --blue-border: #337ac6; --blue-text: #ffffff;
 --blue-selected-border: #ffffff; --blue-selected-ring: rgba(63, 141, 221, 0.45);
+
+/* Блеклые фоны и текст для дней соседних месяцев в годовом обзоре */
+--red-faded-bg: #f5d5d6;
+--green-faded-bg: #d5ecd6;
+--blue-faded-bg: #d5e6f5;
+--other-month-bg: #eef2f7;
+--other-month-text: #8a9bb0;
 }
 body.dark {
 --bg-body: #0d1117;
@@ -76,6 +83,13 @@ body.dark {
 --green-selected-border: #ffffff; --green-selected-ring: rgba(111, 209, 118, 0.5);
 --blue-bg: #27578f; --blue-border: #326bb0; --blue-text: #ffffff;
 --blue-selected-border: #ffffff; --blue-selected-ring: rgba(95, 164, 232, 0.5);
+
+/* Блеклые фоны и текст для дней соседних месяцев в годовом обзоре */
+--red-faded-bg: #3e2225;
+--green-faded-bg: #1e3022;
+--blue-faded-bg: #1d2c42;
+--other-month-bg: #1c2128;
+--other-month-text: #6e7681;
 }
 body {
 font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -526,9 +540,25 @@ margin-left: auto;
   transition: background 0.25s ease, color 0.25s ease;
   border: none;
 }
-.year-day-cell.empty {
-  background: var(--bg-cell-other);
+/* Дни соседних месяцев — блеклые */
+.year-day-cell.year-day-cell-other {
+  background: var(--other-month-bg);
+  color: var(--other-month-text);
 }
+/* Дни соседних месяцев со сменами — блеклые цвета */
+.year-day-cell.year-day-cell-other.color-red {
+  background: var(--red-faded-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.year-day-cell-other.color-green {
+  background: var(--green-faded-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.year-day-cell-other.color-blue {
+  background: var(--blue-faded-bg);
+  color: var(--other-month-text);
+}
+/* Дни текущего месяца со сменами — яркие (как было) */
 .year-day-cell.color-red {
   background: var(--red-bg);
   color: var(--red-text);
@@ -722,8 +752,6 @@ const HISTORY_MAX = 50;
 const history = { stack: [], index: -1 };
 
 // ====== ПУТЬ К ФАЙЛУ РАСПИСАНИЯ В РЕПОЗИТОРИИ ======
-// Файл schedule.json должен лежать рядом с index.html в корне репозитория.
-// Если назовёте иначе — поменяйте имя здесь.
 const CLOUD_JSON_URL = './schedule.json';
 
 // DOM-элементы
@@ -842,7 +870,6 @@ function updateHistoryUI() {
 function pad(n) { return String(n).padStart(2, '0'); }
 function dateKey(year, month, day) { return `${year}-${pad(month + 1)}-${pad(day)}`; }
 function formatDate(d) { if (!d) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
-// Парсим YYYY-MM-DD как локальную дату (а не UTC)
 function parseLocalDate(str) {
   if (!str) return null;
   const p = String(str).split('-');
@@ -879,38 +906,25 @@ function generateSchedule(startDate, startColor) {
       for (let c of COLORS) {
         const wasOnVac = isColorOnVacation(c, prevDate);
         const isOnVacNow = isColorOnVacation(c, current);
-        if (wasOnVac && !isOnVacNow) {
-          justReturned = c;
-          break;
-        }
+        if (wasOnVac && !isOnVacNow) { justReturned = c; break; }
       }
     }
     if (justReturned) {
-      currentColor = justReturned;
-      streak = 0;
+      currentColor = justReturned; streak = 0;
     } else {
       if (streak >= 3 || !currentColor || isColorOnVacation(currentColor, current)) {
         let candidate = currentColor ? getNextColor(currentColor) : COLORS[0];
         let found = false;
         for (let i = 0; i < 3; i++) {
           if (!isColorOnVacation(candidate, current)) {
-            currentColor = candidate;
-            streak = 0;
-            found = true;
-            break;
+            currentColor = candidate; streak = 0; found = true; break;
           }
           candidate = getNextColor(candidate);
         }
-        if (!found) {
-          currentColor = null;
-          streak = 0;
-        }
+        if (!found) { currentColor = null; streak = 0; }
       }
     }
-    if (currentColor) {
-      assignments[key] = currentColor;
-      streak++;
-    }
+    if (currentColor) { assignments[key] = currentColor; streak++; }
     prevDate = new Date(current);
     current.setDate(current.getDate() + 1);
   }
@@ -918,8 +932,7 @@ function generateSchedule(startDate, startColor) {
 }
 function applySchedule() {
   const { selectedDate, selectedColor, assignments } = state;
-  if (!selectedDate) return;
-  if (!selectedColor) return;
+  if (!selectedDate || !selectedColor) return;
   pushHistory();
   const start = new Date(selectedDate);
   const newPart = generateSchedule(start, selectedColor);
@@ -1023,30 +1036,39 @@ function renderYearView() {
     monthDiv.appendChild(weekdaysDiv);
     const daysDiv = document.createElement('div');
     daysDiv.className = 'year-days';
+
     const firstDay = new Date(year, month, 1);
     let startDow = firstDay.getDay();
     startDow = (startDow === 0) ? 6 : startDow - 1;
-    const numDays = new Date(year, month + 1, 0).getDate();
-    for (let i = 0; i < startDow; i++) {
-      const empty = document.createElement('div');
-      empty.className = 'year-day-cell empty';
-      daysDiv.appendChild(empty);
-    }
-    for (let day = 1; day <= numDays; day++) {
+
+    // Начало сетки может быть в предыдущем месяце
+    const startDate = new Date(year, month, 1);
+    startDate.setDate(startDate.getDate() - startDow);
+
+    // Всегда 42 ячейки (6 недель) — для одинаковой высоты всех месяцев
+    const current = new Date(startDate);
+    for (let i = 0; i < 42; i++) {
+      const y = current.getFullYear();
+      const m = current.getMonth();
+      const day = current.getDate();
+      const key = dateKey(y, m, day);
+      const color = state.assignments[key];
+      const isOther = (m !== month);
+
       const cell = document.createElement('div');
       cell.className = 'year-day-cell';
-      const key = dateKey(year, month, day);
-      const color = state.assignments[key];
-      if (color) cell.classList.add('color-' + color);
+      if (isOther) {
+        cell.classList.add('year-day-cell-other');
+      }
+      if (color) {
+        cell.classList.add('color-' + color);
+      }
       cell.textContent = day;
       daysDiv.appendChild(cell);
+
+      current.setDate(current.getDate() + 1);
     }
-    const totalCells = startDow + numDays;
-    for (let i = totalCells; i < 42; i++) {
-      const empty = document.createElement('div');
-      empty.className = 'year-day-cell empty';
-      daysDiv.appendChild(empty);
-    }
+
     monthDiv.appendChild(daysDiv);
     yearView.appendChild(monthDiv);
   }
@@ -1263,7 +1285,12 @@ async function loadScheduleFromCloud() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
   try {
-    const resp = await fetch(CLOUD_JSON_URL, { signal: controller.signal });
+    // Уникальный параметр обходит кэш CDN GitHub Pages и кэш браузера
+    const url = CLOUD_JSON_URL + '?v=' + Date.now();
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      cache: 'no-store'
+    });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const data = await resp.json();
     applyCloudData(data);
@@ -1287,16 +1314,10 @@ function captureScreenshot() {
   if (!area) return;
   const selectedCells = area.querySelectorAll('.day-cell.selected');
   const restoreSelected = [];
-  selectedCells.forEach(c => {
-    restoreSelected.push(c);
-    c.classList.remove('selected');
-  });
+  selectedCells.forEach(c => { restoreSelected.push(c); c.classList.remove('selected'); });
   const wasActive = [];
   colorBtns.forEach(btn => {
-    if (btn.classList.contains('active')) {
-      wasActive.push(btn);
-      btn.classList.remove('active');
-    }
+    if (btn.classList.contains('active')) { wasActive.push(btn); btn.classList.remove('active'); }
   });
   void area.offsetHeight;
   html2canvas(area, {
@@ -1348,10 +1369,7 @@ function init() {
   saveBtn.addEventListener('click', saveData);
   loadBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', function(e) {
-    if (this.files.length > 0) {
-      loadData(this.files[0]);
-      this.value = '';
-    }
+    if (this.files.length > 0) { loadData(this.files[0]); this.value = ''; }
   });
   vacItems.forEach(el => {
     const check = el.querySelector('.vac-check');
