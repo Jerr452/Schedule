@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>График смен 3×3 + отпуска</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+--bg-body: #eef2f7;
+--bg-card: #ffffff;
+--text-primary: #0b1a2e;
+--text-secondary: #1a2e44;
+--text-muted: #5b6f87;
+--text-faint: #b0c4db;
+--text-weekday: #5b6f87;
+--border-soft: #e9eff6;
+--border-medium: #dfe6f0;
+--border-strong: #d0dbe8;
+--bg-cell: #f8fbff;
+--bg-cell-other: #fafdff;
+--bg-cell-hover: #eef4fe;
+--bg-btn: #f0f4fc;
+--bg-btn-hover: #e2e9f4;
+--bg-btn-alt: #fafcff;
+--bg-btn-alt-hover: #f0f6ff;
+--bg-primary: #1f344a;
+--bg-primary-hover: #152837;
+--text-on-primary: #ffffff;
+--shadow-card: 0 16px 40px rgba(0, 10, 30, 0.10);
+--shadow-primary: 0 6px 20px rgba(31, 52, 74, 0.2);
+--selected-ring: rgba(31, 52, 74, 0.25);
+--today-border: #b6cae0;
+--grid-line: rgba(180, 195, 215, 0.55);
+
+/* Цвета смен: насыщенные средние тона, белый текст читается */
+--red-bg: #e05a5e; --red-border: #cc4b4f; --red-text: #ffffff;
+--red-selected-border: #ffffff; --red-selected-ring: rgba(224, 90, 94, 0.45);
+--green-bg: #45a34b; --green-border: #3a8c40; --green-text: #ffffff;
+--green-selected-border: #ffffff; --green-selected-ring: rgba(69, 163, 75, 0.45);
+--blue-bg: #3f8ddd; --blue-border: #337ac6; --blue-text: #ffffff;
+--blue-selected-border: #ffffff; --blue-selected-ring: rgba(63, 141, 221, 0.45);
+}
+body.dark {
+--bg-body: #0d1117;
+--bg-card: #161b22;
+--text-primary: #e6edf3;
+--text-secondary: #c9d1d9;
+--text-muted: #8b949e;
+--text-faint: #484f58;
+--text-weekday: #b8c1cc;
+--border-soft: #21262d;
+--border-medium: #30363d;
+--border-strong: #3d444d;
+--bg-cell: #1c2128;
+--bg-cell-other: #161b22;
+--bg-cell-hover: #262c34;
+--bg-btn: #21262d;
+--bg-btn-hover: #2d333b;
+--bg-btn-alt: #1c2128;
+--bg-btn-alt-hover: #262c34;
+--bg-primary: #c9d1d9;
+--bg-primary-hover: #e6edf3;
+--text-on-primary: #0d1117;
+--shadow-card: 0 16px 40px rgba(0, 0, 0, 0.5);
+--shadow-primary: 0 6px 20px rgba(0, 0, 0, 0.4);
+--selected-ring: rgba(201, 209, 217, 0.3);
+--today-border: #484f58;
+--grid-line: rgba(120, 135, 155, 0.35);
+
+/* Тёмная тема: глубокие насыщенные тона + белый текст */
+--red-bg: #8f3135; --red-border: #a8454a; --red-text: #ffffff;
+--red-selected-border: #ffffff; --red-selected-ring: rgba(224, 120, 124, 0.5);
+--green-bg: #2f6b34; --green-border: #3d8443; --green-text: #ffffff;
+--green-selected-border: #ffffff; --green-selected-ring: rgba(111, 209, 118, 0.5);
+--blue-bg: #27578f; --blue-border: #326bb0; --blue-text: #ffffff;
+--blue-selected-border: #ffffff; --blue-selected-ring: rgba(95, 164, 232, 0.5);
+}
+body {
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+background: var(--bg-body);
+display: flex;
+justify-content: center;
+align-items: flex-start;
+padding: 24px 16px;
+min-height: 100vh;
+transition: background 0.25s ease;
+}
+.app {
+max-width: 1100px;
+width: 100%;
+background: transparent;
+padding: 0;
+}
+#screenshotArea {
+background: var(--bg-card);
+border-radius: 28px;
+box-shadow: var(--shadow-card);
+padding: 20px 24px 16px;
+margin-bottom: 20px;
+transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.control-row,
+.vacation-block,
+.results,
+.file-actions {
+padding-left: 24px;
+padding-right: 24px;
+}
+.control-row { margin-top: 0; }
+.vacation-block { margin: 8px 0 12px; }
+.results { margin-top: 12px; }
+.file-actions { margin-top: 12px; }
+
+.header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+margin-bottom: 16px;
+flex-wrap: wrap;
+gap: 12px;
+}
+.cloud-status {
+font-size: 12px;
+font-weight: 500;
+color: var(--text-muted);
+white-space: nowrap;
+transition: color 0.2s ease;
+min-height: 1em;
+}
+.nav-group {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+margin-left: auto;
+}
+.nav-btn {
+background: var(--bg-btn);
+border: none;
+width: 38px;
+height: 38px;
+border-radius: 38px;
+font-size: 18px;
+cursor: pointer;
+transition: 0.15s;
+display: flex;
+align-items: center;
+justify-content: center;
+color: var(--text-primary);
+}
+.nav-btn:hover:not(:disabled) { background: var(--bg-btn-hover); }
+.nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.month-label {
+font-size: 18px;
+font-weight: 560;
+min-width: 120px;
+text-align: center;
+color: var(--text-primary);
+}
+.year-label {
+font-size: 16px;
+font-weight: 560;
+min-width: 60px;
+text-align: center;
+color: var(--text-primary);
+padding: 4px 10px;
+background: var(--bg-cell);
+border-radius: 20px;
+border: 1px solid var(--border-soft);
+}
+.nav-sep {
+width: 1px;
+height: 24px;
+background: var(--border-strong);
+margin: 0 4px;
+}
+.main-content {
+display: flex;
+gap: 16px;
+align-items: flex-start;
+margin-bottom: 0;
+}
+.calendar-column { flex: 1; min-width: 0; }
+.color-column {
+display: flex;
+flex-direction: column;
+gap: 10px;
+padding: 8px;
+background: var(--bg-cell);
+border: 1px solid var(--border-soft);
+border-radius: 20px;
+align-self: stretch;
+transition: background 0.25s ease, border-color 0.25s ease;
+}
+.color-column .color-btn {
+width: 100%;
+justify-content: flex-start;
+padding: 12px 14px;
+font-size: 14px;
+}
+.weekdays {
+display: grid;
+grid-template-columns: repeat(7, 1fr);
+gap: 4px;
+margin-bottom: 6px;
+}
+.weekday {
+font-size: 12px;
+font-weight: 520;
+color: var(--text-weekday);
+text-align: center;
+padding: 6px 0 8px;
+letter-spacing: 0.3px;
+text-transform: uppercase;
+}
+.calendar {
+display: grid;
+grid-template-columns: repeat(7, 1fr);
+gap: 4px;
+margin-bottom: 8px;
+}
+.day-cell {
+position: relative;
+aspect-ratio: 4 / 3;
+border-radius: 10px;
+background: var(--bg-cell);
+border: 2px solid transparent;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 20px;
+font-weight: 600;
+letter-spacing: -0.02em;
+color: var(--text-secondary);
+cursor: pointer;
+transition: 0.1s ease, background 0.25s ease, color 0.25s ease;
+user-select: none;
+}
+.day-cell:not([data-dow="0"])::after {
+content: '';
+position: absolute;
+right: -3px;
+top: 18%;
+bottom: 18%;
+width: 1px;
+background: var(--grid-line);
+pointer-events: none;
+z-index: 1;
+transition: background 0.25s ease;
+}
+.day-cell.other-month { color: var(--text-faint); background: var(--bg-cell-other); }
+.day-cell.today { border-color: var(--today-border); }
+.day-cell.selected {
+border-color: var(--text-primary);
+box-shadow: 0 0 0 2px var(--selected-ring);
+z-index: 3;
+transform: scale(1.02);
+}
+.day-cell.selected::after { display: none; }
+.day-cell:not(.color-red):not(.color-green):not(.color-blue):hover:not(.empty) {
+background: var(--bg-cell-hover);
+transform: scale(1.02);
+z-index: 2;
+}
+.day-cell.color-red:hover,
+.day-cell.color-green:hover,
+.day-cell.color-blue:hover {
+filter: brightness(1.10);
+transform: scale(1.02);
+z-index: 2;
+}
+.day-cell:active:not(.empty) { transform: scale(0.94); }
+.week-separator {
+grid-column: 1 / -1;
+height: 4px;
+background: var(--border-strong);
+border-radius: 4px;
+margin: 4px 0;
+}
+.day-cell.color-red { background: var(--red-bg); border-color: var(--red-border); color: var(--red-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+.day-cell.color-red.selected { border-color: var(--red-selected-border); box-shadow: 0 0 0 2px var(--red-selected-ring); }
+.day-cell.color-green { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+.day-cell.color-green.selected { border-color: var(--green-selected-border); box-shadow: 0 0 0 2px var(--green-selected-ring); }
+.day-cell.color-blue { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+.day-cell.color-blue.selected { border-color: var(--blue-selected-border); box-shadow: 0 0 0 2px var(--blue-selected-ring); }
+
+.control-row {
+display: flex;
+flex-wrap: wrap;
+gap: 16px 24px;
+margin: 12px 0 14px;
+align-items: center;
+}
+.color-btn {
+display: flex;
+align-items: center;
+gap: 6px;
+padding: 8px 14px;
+border: 2px solid var(--border-medium);
+border-radius: 30px;
+background: var(--bg-btn-alt);
+font-size: 14px;
+font-weight: 500;
+color: var(--text-secondary);
+cursor: pointer;
+transition: 0.12s;
+}
+.color-btn .swatch {
+width: 18px;
+height: 18px;
+border-radius: 18px;
+flex-shrink: 0;
+border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.color-btn:hover { background: var(--bg-btn-alt-hover); border-color: var(--border-strong); }
+.color-btn.active {
+border-color: var(--text-primary);
+background: var(--bg-btn-hover);
+box-shadow: 0 0 0 2px var(--selected-ring);
+}
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.action-btn {
+padding: 8px 20px;
+border: none;
+border-radius: 40px;
+font-size: 14px;
+font-weight: 560;
+background: var(--bg-btn);
+color: var(--text-primary);
+cursor: pointer;
+transition: 0.12s;
+display: flex;
+align-items: center;
+gap: 6px;
+}
+.action-btn:hover:not(:disabled) { background: var(--bg-btn-hover); transform: translateY(-1px); }
+.action-btn:active:not(:disabled) { transform: scale(0.96); }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.action-btn.primary { background: var(--bg-primary); color: var(--text-on-primary); }
+.action-btn.primary:hover:not(:disabled) { background: var(--bg-primary-hover); box-shadow: var(--shadow-primary); }
+.vacation-block {
+display: flex;
+flex-wrap: wrap;
+gap: 12px 24px;
+padding: 8px 16px;
+background: var(--bg-cell);
+border-radius: 20px;
+border: 1px solid var(--border-soft);
+margin: 8px 0 12px;
+align-items: center;
+transition: background 0.25s ease, border-color 0.25s ease;
+}
+.vacation-item {
+display: flex;
+align-items: center;
+gap: 8px;
+font-size: 14px;
+font-weight: 480;
+color: var(--text-secondary);
+}
+.vacation-item input[type="checkbox"] {
+width: 18px;
+height: 18px;
+accent-color: var(--bg-primary);
+cursor: pointer;
+}
+.vacation-item .vlabel { display: flex; align-items: center; gap: 6px; }
+.vlabel .dot-sm {
+width: 14px;
+height: 14px;
+border-radius: 14px;
+border: 1px solid rgba(0, 0, 0, 0.08);
+flex-shrink: 0;
+}
+.results {
+display: flex;
+flex-wrap: wrap;
+gap: 16px 30px;
+padding: 12px 18px;
+background: var(--bg-cell);
+border-radius: 20px;
+border: 1px solid var(--border-soft);
+margin-top: 12px;
+align-items: center;
+transition: background 0.25s ease, border-color 0.25s ease;
+}
+.results .label { font-size: 14px; font-weight: 480; color: var(--text-muted); }
+.result-item {
+display: flex;
+align-items: center;
+gap: 8px;
+font-size: 14px;
+font-weight: 500;
+color: var(--text-primary);
+}
+.result-item .swatch-sm {
+width: 14px;
+height: 14px;
+border-radius: 14px;
+border: 1px solid rgba(0, 0, 0, 0.06);
+}
+.result-item .count { font-weight: 650; font-size: 18px; min-width: 28px; text-align: center; }
+.file-actions {
+display: flex;
+gap: 8px;
+margin-top: 12px;
+justify-content: flex-end;
+align-items: center;
+flex-wrap: wrap;
+padding-left: 24px;
+padding-right: 24px;
+}
+.file-btn {
+padding: 6px 18px;
+border: 1px solid var(--border-strong);
+border-radius: 40px;
+background: var(--bg-card);
+font-size: 13px;
+font-weight: 500;
+color: var(--text-primary);
+cursor: pointer;
+transition: 0.12s;
+}
+.file-btn:hover { background: var(--bg-btn); }
+.file-btn.primary {
+background: var(--bg-primary);
+color: var(--text-on-primary);
+border-color: var(--bg-primary);
+}
+.file-btn.primary:hover { background: var(--bg-primary-hover); }
+.history-btn {
+padding: 6px 14px;
+border: 1px solid var(--border-medium);
+border-radius: 40px;
+background: var(--bg-btn);
+font-size: 13px;
+font-weight: 500;
+color: var(--text-primary);
+cursor: pointer;
+transition: 0.12s;
+display: inline-flex;
+align-items: center;
+gap: 4px;
+}
+.history-btn:hover:not(:disabled) { background: var(--bg-btn-hover); }
+.history-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.history-count {
+font-size: 11px;
+color: var(--text-muted);
+padding: 2px 8px;
+background: var(--bg-cell);
+border-radius: 20px;
+border: 1px solid var(--border-soft);
+}
+.theme-toggle {
+background: var(--bg-btn);
+border: 1px solid var(--border-medium);
+width: 40px;
+height: 40px;
+border-radius: 40px;
+font-size: 18px;
+cursor: pointer;
+transition: 0.15s;
+display: flex;
+align-items: center;
+justify-content: center;
+margin-left: auto;
+}
+.theme-toggle:hover { background: var(--bg-btn-hover); transform: rotate(15deg); }
+#fileInput { display: none; }
+
+/* ===== ГОДОВОЙ ОБЗОР ===== */
+.year-view {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+.year-month {
+  background: var(--bg-cell);
+  border-radius: 12px;
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+.year-month-title {
+  text-align: center;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+.year-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  margin-bottom: 2px;
+}
+.year-weekdays div {
+  text-align: center;
+  font-size: 8px;
+  font-weight: 500;
+  color: var(--text-weekday);
+  text-transform: uppercase;
+}
+/* Чёткая сетка: фон контейнера виден в зазорах */
+.year-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  background: var(--border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.year-day-cell {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  transition: background 0.25s ease, color 0.25s ease;
+  border: none;
+}
+.year-day-cell.empty {
+  background: var(--bg-cell-other);
+}
+.year-day-cell.color-red {
+  background: var(--red-bg);
+  color: var(--red-text);
+}
+.year-day-cell.color-green {
+  background: var(--green-bg);
+  color: var(--green-text);
+}
+.year-day-cell.color-blue {
+  background: var(--blue-bg);
+  color: var(--blue-text);
+}
+/* Легенда под годовым обзором */
+.year-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.year-legend .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.year-legend .legend-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+.legend-dot-red { background: var(--red-bg); }
+.legend-dot-green { background: var(--green-bg); }
+.legend-dot-blue { background: var(--blue-bg); }
+
+@media (max-width: 800px) {
+  .main-content { flex-direction: column; }
+  .color-column { flex-direction: row; justify-content: center; }
+  .color-column .color-btn { width: auto; flex: 1; justify-content: center; }
+  #screenshotArea { padding: 16px; }
+  .control-row, .vacation-block, .results, .file-actions { padding-left: 16px; padding-right: 16px; }
+  .year-view { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 700px) {
+  .app { padding: 14px 12px 18px; }
+  .day-cell { aspect-ratio: 4 / 3; font-size: 17px; border-radius: 8px; }
+  .control-row { flex-direction: column; align-items: stretch; }
+  .actions { justify-content: center; }
+  .month-label { font-size: 16px; min-width: 100px; }
+  .vacation-block { justify-content: center; }
+  .nav-sep { display: none; }
+}
+@media (max-width: 480px) {
+  .day-cell { aspect-ratio: 4 / 3; font-size: 16px; }
+  .color-btn { font-size: 12px; padding: 6px 10px; }
+  .action-btn { font-size: 12px; padding: 6px 14px; }
+  .year-view { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div id="screenshotArea">
+    <div class="header">
+      <span class="cloud-status" id="cloudStatus"></span>
+      <div class="nav-group">
+        <button class="nav-btn" id="prevMonth" title="Предыдущий месяц">‹</button>
+        <span class="month-label" id="monthLabel">Сентябрь</span>
+        <button class="nav-btn" id="nextMonth" title="Следующий месяц">›</button>
+        <span class="nav-sep"></span>
+        <button class="nav-btn" id="prevYear" title="Предыдущий год">‹</button>
+        <span class="year-label" id="yearLabel">2026</span>
+        <button class="nav-btn" id="nextYear" title="Следующий год">›</button>
+      </div>
+    </div>
+    <div class="main-content" id="monthView">
+      <div class="calendar-column">
+        <div class="weekdays">
+          <div class="weekday">Пн</div>
+          <div class="weekday">Вт</div>
+          <div class="weekday">Ср</div>
+          <div class="weekday">Чт</div>
+          <div class="weekday">Пт</div>
+          <div class="weekday">Сб</div>
+          <div class="weekday">Вс</div>
+        </div>
+        <div class="calendar" id="calendarGrid"></div>
+      </div>
+      <div class="color-column" id="colorColumn">
+        <button class="color-btn" data-color="red">
+          <span class="swatch" style="background:#e05a5e;"></span>
+          <span class="label">Вадим</span>
+        </button>
+        <button class="color-btn" data-color="green">
+          <span class="swatch" style="background:#45a34b;"></span>
+          <span class="label">Саша</span>
+        </button>
+        <button class="color-btn" data-color="blue">
+          <span class="swatch" style="background:#3f8ddd;"></span>
+          <span class="label">Сергей</span>
+        </button>
+      </div>
+    </div>
+    <div id="yearView" class="year-view" style="display: none;"></div>
+    <div id="yearLegend" class="year-legend" style="display: none;">
+      <span class="legend-item"><span class="legend-dot legend-dot-red"></span> Вадим</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-green"></span> Саша</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-blue"></span> Сергей</span>
+    </div>
+  </div>
+
+  <div class="control-row">
+    <div class="actions">
+      <button class="action-btn primary" id="scheduleBtn">
+        <span>⚡</span> Расписание
+      </button>
+      <button class="action-btn" id="clearBtn">
+        <span>🧹</span> Очистить
+      </button>
+      <button class="action-btn" id="yearViewBtn">
+        <span>📅</span> Год
+      </button>
+    </div>
+  </div>
+
+  <div class="vacation-block" id="vacationBlock">
+    <div class="vacation-item" data-person="red">
+      <span class="vlabel"><span class="dot-sm" style="background:#e05a5e;"></span> Вадим</span>
+      <input type="checkbox" class="vac-check" /> отпуск
+    </div>
+    <div class="vacation-item" data-person="green">
+      <span class="vlabel"><span class="dot-sm" style="background:#45a34b;"></span> Саша</span>
+      <input type="checkbox" class="vac-check" /> отпуск
+    </div>
+    <div class="vacation-item" data-person="blue">
+      <span class="vlabel"><span class="dot-sm" style="background:#3f8ddd;"></span> Сергей</span>
+      <input type="checkbox" class="vac-check" /> отпуск
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <span class="label">Смены:</span>
+    <div class="result-item">
+      <span class="swatch-sm" style="background:#e05a5e;"></span>
+      Вадим: <span class="count" id="countRed">0</span>
+    </div>
+    <div class="result-item">
+      <span class="swatch-sm" style="background:#45a34b;"></span>
+      Саша: <span class="count" id="countGreen">0</span>
+    </div>
+    <div class="result-item">
+      <span class="swatch-sm" style="background:#3f8ddd;"></span>
+      Сергей: <span class="count" id="countBlue">0</span>
+    </div>
+  </div>
+
+  <div class="file-actions">
+    <button class="history-btn" id="undoBtn" title="Отменить (Ctrl+Z)">↶ Отмена</button>
+    <button class="history-btn" id="redoBtn" title="Повторить (Ctrl+Y)">↷ Повтор</button>
+    <span class="history-count" id="historyCount" title="Глубина истории">0 / 50</span>
+    <button class="file-btn" id="refreshFromCloudBtn" title="Загрузить последнюю версию расписания с Яндекс.Диска">☁️ Обновить</button>
+    <button class="file-btn primary" id="saveBtn">💾 Сохранить</button>
+    <button class="file-btn" id="loadBtn">📂 Загрузить</button>
+    <input type="file" id="fileInput" accept=".json" />
+    <button class="file-btn" id="screenshotBtn">📷 Скриншот</button>
+    <button class="theme-toggle" id="themeToggle" title="Переключить тему">🌙</button>
+  </div>
+</div>
+
+<script>
+(function() {
+'use strict';
+const state = {
+  year: 2026,
+  month: 8,
+  selectedDate: null,
+  selectedColor: null,
+  assignments: {},
+  vacations: { red: null, green: null, blue: null },
+  viewMode: 'month', // 'month' | 'year'
+};
+const COLORS = ['red', 'green', 'blue'];
+const PERSON_NAMES = { red: 'Вадим', green: 'Саша', blue: 'Сергей' };
+const ROTATION = ['red', 'green', 'blue'];
+const VACATION_DAYS = 14;
+const HISTORY_MAX = 50;
+const history = { stack: [], index: -1 };
+
+// ====== АДРЕС ВАШЕГО ПУБЛИЧНОГО JSON НА ЯНДЕКС.ДИСКЕ ======
+// Сюда можно класть любой публичный файл JSON — форма та же, что делает кнопка «Сохранить»
+const CLOUD_PUBLIC_KEY = 'https://disk.360.yandex.ru/d/WlRmaKndZuBq9A';
+
+// DOM-элементы
+const grid = document.getElementById('calendarGrid');
+const monthLabel = document.getElementById('monthLabel');
+const yearLabel = document.getElementById('yearLabel');
+const prevBtn = document.getElementById('prevMonth');
+const nextBtn = document.getElementById('nextMonth');
+const prevYearBtn = document.getElementById('prevYear');
+const nextYearBtn = document.getElementById('nextYear');
+const colorBtns = document.querySelectorAll('.color-btn');
+const scheduleBtn = document.getElementById('scheduleBtn');
+const clearBtn = document.getElementById('clearBtn');
+const countRed = document.getElementById('countRed');
+const countGreen = document.getElementById('countGreen');
+const countBlue = document.getElementById('countBlue');
+const saveBtn = document.getElementById('saveBtn');
+const loadBtn = document.getElementById('loadBtn');
+const fileInput = document.getElementById('fileInput');
+const vacItems = document.querySelectorAll('.vacation-item');
+const themeToggle = document.getElementById('themeToggle');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const historyCount = document.getElementById('historyCount');
+const screenshotBtn = document.getElementById('screenshotBtn');
+const monthView = document.getElementById('monthView');
+const yearView = document.getElementById('yearView');
+const yearViewBtn = document.getElementById('yearViewBtn');
+const yearLegend = document.getElementById('yearLegend');
+const cloudStatus = document.getElementById('cloudStatus');
+const refreshFromCloudBtn = document.getElementById('refreshFromCloudBtn');
+
+function applyTheme(theme) {
+  if (theme === 'dark') {
+    document.body.classList.add('dark');
+    themeToggle.textContent = '☀️';
+    themeToggle.title = 'Переключить на светлую тему';
+  } else {
+    document.body.classList.remove('dark');
+    themeToggle.textContent = '🌙';
+    themeToggle.title = 'Переключить на тёмную тему';
+  }
+}
+function toggleTheme() {
+  const isDark = document.body.classList.toggle('dark');
+  const theme = isDark ? 'dark' : 'light';
+  try { localStorage.setItem('schedule_theme', theme); } catch(e) {}
+  applyTheme(theme);
+}
+function loadTheme() {
+  let theme = 'light';
+  try { theme = localStorage.getItem('schedule_theme') || 'light'; } catch(e) {}
+  applyTheme(theme);
+}
+function snapshot() {
+  return {
+    year: state.year,
+    month: state.month,
+    selectedDate: state.selectedDate ? state.selectedDate.getTime() : null,
+    selectedColor: state.selectedColor,
+    assignments: JSON.parse(JSON.stringify(state.assignments)),
+    vacations: {
+      red: state.vacations.red ? { start: state.vacations.red.start.getTime() } : null,
+      green: state.vacations.green ? { start: state.vacations.green.start.getTime() } : null,
+      blue: state.vacations.blue ? { start: state.vacations.blue.start.getTime() } : null,
+    },
+    viewMode: state.viewMode,
+  };
+}
+function restore(snap) {
+  state.year = snap.year;
+  state.month = snap.month;
+  state.selectedDate = snap.selectedDate ? new Date(snap.selectedDate) : null;
+  state.selectedColor = snap.selectedColor;
+  state.assignments = JSON.parse(JSON.stringify(snap.assignments));
+  state.vacations = {
+    red: snap.vacations.red ? { start: new Date(snap.vacations.red.start) } : null,
+    green: snap.vacations.green ? { start: new Date(snap.vacations.green.start) } : null,
+    blue: snap.vacations.blue ? { start: new Date(snap.vacations.blue.start) } : null,
+  };
+  state.viewMode = snap.viewMode || 'month';
+  render();
+  updateHistoryUI();
+}
+function pushHistory() {
+  if (history.index < history.stack.length - 1) {
+    history.stack = history.stack.slice(0, history.index + 1);
+  }
+  history.stack.push(snapshot());
+  if (history.stack.length > HISTORY_MAX) {
+    history.stack.shift();
+  } else {
+    history.index++;
+  }
+  if (history.index >= history.stack.length) history.index = history.stack.length - 1;
+  updateHistoryUI();
+}
+function undo() {
+  if (history.index <= 0) return;
+  history.index--;
+  restore(history.stack[history.index]);
+}
+function redo() {
+  if (history.index >= history.stack.length - 1) return;
+  history.index++;
+  restore(history.stack[history.index]);
+}
+function updateHistoryUI() {
+  const canUndo = history.index > 0;
+  const canRedo = history.index < history.stack.length - 1;
+  undoBtn.disabled = !canUndo;
+  redoBtn.disabled = !canRedo;
+  historyCount.textContent = `${history.index} / ${HISTORY_MAX}`;
+  historyCount.title = `История: ${history.index} из ${HISTORY_MAX} уровней`;
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function dateKey(year, month, day) { return `${year}-${pad(month + 1)}-${pad(day)}`; }
+function formatDate(d) { if (!d) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+// Парсим YYYY-MM-DD как локальную дату (а не UTC)
+function parseLocalDate(str) {
+  if (!str) return null;
+  const p = String(str).split('-');
+  if (p.length !== 3) return new Date(str);
+  return new Date(parseInt(p[0],10), parseInt(p[1],10) - 1, parseInt(p[2],10));
+}
+function getNextColor(color) { const idx = ROTATION.indexOf(color); return ROTATION[(idx + 1) % 3]; }
+function isDateInRange(date, start, days) {
+  if (!start) return false;
+  const end = new Date(start);
+  end.setDate(end.getDate() + days - 1);
+  const t = date.getTime();
+  return t >= start.getTime() && t <= end.getTime();
+}
+function isColorOnVacation(color, date) {
+  const vac = state.vacations[color];
+  if (!vac) return false;
+  return isDateInRange(date, vac.start, VACATION_DAYS);
+}
+function generateSchedule(startDate, startColor) {
+  const assignments = {};
+  let currentColor = startColor;
+  let streak = 0;
+  let prevDate = null;
+  const current = new Date(startDate);
+  const end = new Date(startDate.getFullYear() + 1, 11, 31);
+  while (current <= end) {
+    const year = current.getFullYear();
+    const month = current.getMonth();
+    const day = current.getDate();
+    const key = dateKey(year, month, day);
+    let justReturned = null;
+    if (prevDate) {
+      for (let c of COLORS) {
+        const wasOnVac = isColorOnVacation(c, prevDate);
+        const isOnVacNow = isColorOnVacation(c, current);
+        if (wasOnVac && !isOnVacNow) {
+          justReturned = c;
+          break;
+        }
+      }
+    }
+    if (justReturned) {
+      currentColor = justReturned;
+      streak = 0;
+    } else {
+      if (streak >= 3 || !currentColor || isColorOnVacation(currentColor, current)) {
+        let candidate = currentColor ? getNextColor(currentColor) : COLORS[0];
+        let found = false;
+        for (let i = 0; i < 3; i++) {
+          if (!isColorOnVacation(candidate, current)) {
+            currentColor = candidate;
+            streak = 0;
+            found = true;
+            break;
+          }
+          candidate = getNextColor(candidate);
+        }
+        if (!found) {
+          currentColor = null;
+          streak = 0;
+        }
+      }
+    }
+    if (currentColor) {
+      assignments[key] = currentColor;
+      streak++;
+    }
+    prevDate = new Date(current);
+    current.setDate(current.getDate() + 1);
+  }
+  return assignments;
+}
+function applySchedule() {
+  const { selectedDate, selectedColor, assignments } = state;
+  if (!selectedDate) return;
+  if (!selectedColor) return;
+  pushHistory();
+  const start = new Date(selectedDate);
+  const newPart = generateSchedule(start, selectedColor);
+  const result = {};
+  for (const key in assignments) {
+    const parts = key.split('-');
+    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    if (d < start) result[key] = assignments[key];
+  }
+  for (const key in newPart) result[key] = newPart[key];
+  state.assignments = result;
+  render();
+}
+
+// ----- Отрисовка месячного вида -----
+function renderMonthView() {
+  const { year, month, selectedDate, assignments } = state;
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  let startDow = firstDay.getDay();
+  startDow = (startDow === 0) ? 6 : startDow - 1;
+  let lastDow = lastDay.getDay();
+  lastDow = (lastDow === 0) ? 6 : lastDow - 1;
+  const startDate = new Date(firstDay);
+  startDate.setDate(firstDay.getDate() - startDow);
+  const endDate = new Date(lastDay);
+  endDate.setDate(lastDay.getDate() + (6 - lastDow));
+  const cells = [];
+  let current = new Date(startDate);
+  const today = new Date();
+  const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  while (current <= endDate) {
+    const y = current.getFullYear();
+    const m = current.getMonth();
+    const d = current.getDate();
+    const key = dateKey(y, m, d);
+    const color = assignments[key] || null;
+    const isOther = (m !== month);
+    const isToday = key === todayKey;
+    const isSelected = selectedDate && selectedDate.getFullYear() === y && selectedDate.getMonth() === m && selectedDate.getDate() === d;
+    const dow = current.getDay();
+    cells.push({ day: d, month: m, year: y, key, isOther, isToday, isSelected, color, empty: false, dow });
+    if (current.getDay() === 0 && current < endDate) {
+      cells.push({ separator: true });
+    }
+    current.setDate(current.getDate() + 1);
+  }
+  grid.innerHTML = '';
+  for (const cell of cells) {
+    if (cell.separator) {
+      const sep = document.createElement('div');
+      sep.className = 'week-separator';
+      grid.appendChild(sep);
+      continue;
+    }
+    const div = document.createElement('div');
+    div.className = 'day-cell';
+    if (cell.isOther) div.classList.add('other-month');
+    if (cell.isToday) div.classList.add('today');
+    if (cell.isSelected) div.classList.add('selected');
+    if (cell.color) div.classList.add('color-' + cell.color);
+    div.textContent = cell.day;
+    div.dataset.year = cell.year;
+    div.dataset.month = cell.month;
+    div.dataset.day = cell.day;
+    div.dataset.key = cell.key;
+    div.dataset.color = cell.color || '';
+    div.dataset.dow = cell.dow;
+    div.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const y = parseInt(this.dataset.year);
+      const m = parseInt(this.dataset.month);
+      const d = parseInt(this.dataset.day);
+      state.selectedDate = new Date(y, m, d);
+      render();
+    });
+    grid.appendChild(div);
+  }
+}
+
+// ----- Отрисовка годового вида -----
+function renderYearView() {
+  yearView.innerHTML = '';
+  const year = state.year;
+  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const weekdays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  for (let month = 0; month < 12; month++) {
+    const monthDiv = document.createElement('div');
+    monthDiv.className = 'year-month';
+    const title = document.createElement('div');
+    title.className = 'year-month-title';
+    title.textContent = monthNames[month];
+    monthDiv.appendChild(title);
+    const weekdaysDiv = document.createElement('div');
+    weekdaysDiv.className = 'year-weekdays';
+    weekdays.forEach(wd => {
+      const d = document.createElement('div');
+      d.textContent = wd;
+      weekdaysDiv.appendChild(d);
+    });
+    monthDiv.appendChild(weekdaysDiv);
+    const daysDiv = document.createElement('div');
+    daysDiv.className = 'year-days';
+    const firstDay = new Date(year, month, 1);
+    let startDow = firstDay.getDay();
+    startDow = (startDow === 0) ? 6 : startDow - 1;
+    const numDays = new Date(year, month + 1, 0).getDate();
+    for (let i = 0; i < startDow; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'year-day-cell empty';
+      daysDiv.appendChild(empty);
+    }
+    for (let day = 1; day <= numDays; day++) {
+      const cell = document.createElement('div');
+      cell.className = 'year-day-cell';
+      const key = dateKey(year, month, day);
+      const color = state.assignments[key];
+      if (color) cell.classList.add('color-' + color);
+      cell.textContent = day;
+      daysDiv.appendChild(cell);
+    }
+    const totalCells = startDow + numDays;
+    for (let i = totalCells; i < 42; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'year-day-cell empty';
+      daysDiv.appendChild(empty);
+    }
+    monthDiv.appendChild(daysDiv);
+    yearView.appendChild(monthDiv);
+  }
+}
+
+// ----- Обновление заголовка в зависимости от режима -----
+function updateHeader() {
+  yearLabel.textContent = state.year;
+  if (state.viewMode === 'year') {
+    monthLabel.textContent = 'Год';
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    yearViewBtn.innerHTML = '<span>📅</span> Месяц';
+  } else {
+    monthLabel.textContent = formatMonth(state.year, state.month);
+    prevBtn.disabled = false;
+    nextBtn.disabled = false;
+    yearViewBtn.innerHTML = '<span>📅</span> Год';
+  }
+}
+
+function render() {
+  if (state.viewMode === 'year') {
+    monthView.style.display = 'none';
+    yearView.style.display = 'grid';
+    yearLegend.style.display = 'flex';
+    renderYearView();
+  } else {
+    monthView.style.display = 'flex';
+    yearView.style.display = 'none';
+    yearLegend.style.display = 'none';
+    renderMonthView();
+  }
+  updateHeader();
+  updateCounts();
+  updateVacationUI();
+  updateColorBtnState();
+}
+
+function formatMonth(year, month) {
+  const names = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  return `${names[month]}`;
+}
+function updateVacationUI() {
+  vacItems.forEach(el => {
+    const person = el.dataset.person;
+    const check = el.querySelector('.vac-check');
+    check.checked = !!state.vacations[person];
+  });
+}
+function updateColorBtnState() {
+  colorBtns.forEach(btn => {
+    if (btn.dataset.color === state.selectedColor) btn.classList.add('active');
+    else btn.classList.remove('active');
+  });
+}
+function syncVacationsFromUI() {
+  pushHistory();
+  vacItems.forEach(el => {
+    const person = el.dataset.person;
+    const check = el.querySelector('.vac-check');
+    if (check.checked) {
+      if (state.selectedDate) {
+        state.vacations[person] = { start: new Date(state.selectedDate) };
+      } else {
+        check.checked = false;
+      }
+    } else {
+      state.vacations[person] = null;
+    }
+  });
+  render();
+}
+colorBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const color = btn.dataset.color;
+    state.selectedColor = color;
+    if (state.selectedDate) {
+      pushHistory();
+      const key = dateKey(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), state.selectedDate.getDate());
+      state.assignments[key] = color;
+      render();
+    } else {
+      render();
+    }
+  });
+});
+function updateCounts() {
+  let red = 0, green = 0, blue = 0;
+  if (state.viewMode === 'year') {
+    for (const key in state.assignments) {
+      if (key.startsWith(state.year + '-')) {
+        const color = state.assignments[key];
+        if (color === 'red') red++;
+        else if (color === 'green') green++;
+        else if (color === 'blue') blue++;
+      }
+    }
+  } else {
+    const cells = document.querySelectorAll('.day-cell');
+    cells.forEach(el => {
+      const color = el.dataset.color;
+      if (color === 'red') red++;
+      else if (color === 'green') green++;
+      else if (color === 'blue') blue++;
+    });
+  }
+  countRed.textContent = red;
+  countGreen.textContent = green;
+  countBlue.textContent = blue;
+}
+function clearAll() {
+  if (!confirm('Очистить всё?')) return;
+  pushHistory();
+  state.assignments = {};
+  state.vacations = { red: null, green: null, blue: null };
+  state.selectedColor = null;
+  state.selectedDate = null;
+  render();
+}
+function goToPrevMonth() {
+  state.month--;
+  if (state.month < 0) { state.month = 11; state.year--; }
+  state.selectedDate = null;
+  render();
+}
+function goToNextMonth() {
+  state.month++;
+  if (state.month > 11) { state.month = 0; state.year++; }
+  state.selectedDate = null;
+  render();
+}
+function goToPrevYear() {
+  state.year--;
+  state.selectedDate = null;
+  render();
+}
+function goToNextYear() {
+  state.year++;
+  state.selectedDate = null;
+  render();
+}
+function saveData() {
+  const data = {
+    assignments: state.assignments,
+    vacations: state.vacations,
+    view: { year: state.year, month: state.month },
+    selectedDate: state.selectedDate ? formatDate(state.selectedDate) : null,
+    selectedColor: state.selectedColor,
+  };
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `schedule_${state.year}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function loadData(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      pushHistory();
+      if (data.assignments) state.assignments = data.assignments;
+      if (data.vacations) {
+        for (let color of COLORS) {
+          const v = data.vacations[color];
+          state.vacations[color] = (v && v.start) ? { start: new Date(v.start) } : null;
+        }
+      }
+      if (data.view) { state.year = data.view.year; state.month = data.view.month; }
+      state.selectedDate = data.selectedDate ? parseLocalDate(data.selectedDate) : null;
+      state.selectedColor = data.selectedColor || null;
+      render();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// =======================================================
+// ====== АВТО-ЗАГРУЗКА С ЯНДЕКС.ДИСКА ===================
+// =======================================================
+function setCloudStatus(text, isError) {
+  if (!cloudStatus) return;
+  cloudStatus.textContent = text || '';
+  cloudStatus.style.color = isError ? '#cc4b4f' : '';
+}
+
+// Применяем JSON, полученный с облака, к состоянию приложения
+function applyCloudData(data) {
+  const snap = {
+    year: (data.view && typeof data.view.year === 'number') ? data.view.year : state.year,
+    month: (data.view && typeof data.view.month === 'number') ? data.view.month : state.month,
+    selectedDate: data.selectedDate ? parseLocalDate(data.selectedDate).getTime() : null,
+    selectedColor: data.selectedColor || null,
+    assignments: data.assignments || {},
+    vacations: {
+      red: (data.vacations && data.vacations.red && data.vacations.red.start) ? { start: new Date(data.vacations.red.start).getTime() } : null,
+      green: (data.vacations && data.vacations.green && data.vacations.green.start) ? { start: new Date(data.vacations.green.start).getTime() } : null,
+      blue: (data.vacations && data.vacations.blue && data.vacations.blue.start) ? { start: new Date(data.vacations.blue.start).getTime() } : null,
+    },
+    viewMode: 'month',
+  };
+  // Облачный снимок становится базовым состоянием (история сбрасывается)
+  history.stack = [snap];
+  history.index = 0;
+  restore(snap);
+}
+
+async function loadScheduleFromCloud() {
+  const apiUrl = 'https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key='
+    + encodeURIComponent(CLOUD_PUBLIC_KEY);
+
+  setCloudStatus('☁️ Загрузка…', false);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    // 1) Получаем прямую ссылку на скачивание файла
+    const resp = await fetch(apiUrl, {
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    });
+    if (!resp.ok) throw new Error('API: ' + resp.status);
+    const meta = await resp.json();
+    if (!meta.href) throw new Error('Нет ссылки на скачивание');
+
+    // 2) Скачиваем сам JSON
+    const fileResp = await fetch(meta.href, { signal: controller.signal });
+    if (!fileResp.ok) throw new Error('Скачивание: ' + fileResp.status);
+    const data = await fileResp.json();
+
+    // 3) Применяем
+    applyCloudData(data);
+    setCloudStatus('✓ Загружено с облака', false);
+    setTimeout(() => setCloudStatus(''), 3000);
+  } catch (err) {
+    console.error('Не удалось загрузить расписание с облака:', err);
+    if (err && err.name === 'AbortError') {
+      setCloudStatus('⏱ Облако не ответило — используйте «Загрузить»', true);
+    } else {
+      setCloudStatus('⚠ Облако недоступно — используйте «Загрузить»', true);
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// ----- Скриншот -----
+function captureScreenshot() {
+  const area = document.getElementById('screenshotArea');
+  if (!area) return;
+  const selectedCells = area.querySelectorAll('.day-cell.selected');
+  const restoreSelected = [];
+  selectedCells.forEach(c => {
+    restoreSelected.push(c);
+    c.classList.remove('selected');
+  });
+  const wasActive = [];
+  colorBtns.forEach(btn => {
+    if (btn.classList.contains('active')) {
+      wasActive.push(btn);
+      btn.classList.remove('active');
+    }
+  });
+  void area.offsetHeight;
+  html2canvas(area, {
+    scale: 2,
+    backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-card').trim() || '#ffffff',
+    allowTaint: false,
+    useCORS: true,
+    logging: false,
+  }).then(canvas => {
+    restoreSelected.forEach(c => c.classList.add('selected'));
+    wasActive.forEach(btn => btn.classList.add('active'));
+    let fileName;
+    if (state.viewMode === 'year') {
+      fileName = `year_${state.year}.png`;
+    } else {
+      const monthNames = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+      fileName = `${monthNames[state.month]}${String(state.year).slice(-2)}.png`;
+    }
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }).catch(err => {
+    restoreSelected.forEach(c => c.classList.add('selected'));
+    wasActive.forEach(btn => btn.classList.add('active'));
+    console.error(err);
+  });
+}
+
+// ----- Инициализация -----
+function init() {
+  state.year = 2026;
+  state.month = 8;
+  state.selectedDate = null;
+  state.selectedColor = null;
+  state.assignments = {};
+  state.viewMode = 'month';
+  loadTheme();
+  history.stack = [snapshot()];
+  history.index = 0;
+  updateHistoryUI();
+
+  prevBtn.addEventListener('click', goToPrevMonth);
+  nextBtn.addEventListener('click', goToNextMonth);
+  prevYearBtn.addEventListener('click', goToPrevYear);
+  nextYearBtn.addEventListener('click', goToNextYear);
+  scheduleBtn.addEventListener('click', applySchedule);
+  clearBtn.addEventListener('click', clearAll);
+  saveBtn.addEventListener('click', saveData);
+  loadBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', function(e) {
+    if (this.files.length > 0) {
+      loadData(this.files[0]);
+      this.value = '';
+    }
+  });
+  vacItems.forEach(el => {
+    const check = el.querySelector('.vac-check');
+    check.addEventListener('change', syncVacationsFromUI);
+  });
+  themeToggle.addEventListener('click', toggleTheme);
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
+  screenshotBtn.addEventListener('click', captureScreenshot);
+
+  // Ручное обновление с облака (с подтверждением)
+  refreshFromCloudBtn.addEventListener('click', () => {
+    if (!confirm('Загрузить последнюю версию расписания с Яндекс.Диска?\nНесохранённые изменения будут потеряны.')) return;
+    loadScheduleFromCloud();
+  });
+
+  // Переключение месяц/год
+  yearViewBtn.addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'year' ? 'month' : 'year';
+    render();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key === 'z' && !e.shiftKey) {
+      e.preventDefault(); undo();
+    } else if ((ctrl && e.key === 'y') || (ctrl && e.shiftKey && (e.key === 'z' || e.key === 'Z'))) {
+      e.preventDefault(); redo();
+    } else if (e.key === 'ArrowLeft' && !ctrl) {
+      e.preventDefault();
+      if (state.viewMode === 'year') goToPrevYear(); else goToPrevMonth();
+    } else if (e.key === 'ArrowRight' && !ctrl) {
+      e.preventDefault();
+      if (state.viewMode === 'year') goToNextYear(); else goToNextMonth();
+    }
+  });
+
+  render();
+
+  // Автозагрузка расписания с Яндекс.Диска при открытии файла
+  loadScheduleFromCloud();
+}
+init();
+})();
+</script>
+</body>
+</html>
