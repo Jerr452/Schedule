@@ -497,7 +497,17 @@ margin-left: auto;
   border-radius: 12px;
   padding: 6px;
   border: 1px solid var(--border-soft);
-  transition: background 0.25s ease, border-color 0.25s ease;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+  user-select: none;
+}
+.year-month:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(20, 40, 70, 0.10);
+  border-color: var(--border-strong);
+}
+.year-month:active {
+  transform: scale(0.99);
 }
 .year-month-title {
   text-align: center;
@@ -1022,10 +1032,21 @@ function renderYearView() {
   for (let month = 0; month < 12; month++) {
     const monthDiv = document.createElement('div');
     monthDiv.className = 'year-month';
+    monthDiv.title = 'Открыть ' + monthNames[month];
+
+    // Клик по карточке месяца — переключаемся в режим «Месяц» и открываем этот месяц
+    monthDiv.addEventListener('click', () => {
+      state.month = month;
+      state.viewMode = 'month';
+      state.selectedDate = null;
+      render();
+    });
+
     const title = document.createElement('div');
     title.className = 'year-month-title';
     title.textContent = monthNames[month];
     monthDiv.appendChild(title);
+
     const weekdaysDiv = document.createElement('div');
     weekdaysDiv.className = 'year-weekdays';
     weekdays.forEach(wd => {
@@ -1034,6 +1055,7 @@ function renderYearView() {
       weekdaysDiv.appendChild(d);
     });
     monthDiv.appendChild(weekdaysDiv);
+
     const daysDiv = document.createElement('div');
     daysDiv.className = 'year-days';
 
@@ -1041,11 +1063,9 @@ function renderYearView() {
     let startDow = firstDay.getDay();
     startDow = (startDow === 0) ? 6 : startDow - 1;
 
-    // Начало сетки может быть в предыдущем месяце
     const startDate = new Date(year, month, 1);
     startDate.setDate(startDate.getDate() - startDow);
 
-    // Всегда 42 ячейки (6 недель) — для одинаковой высоты всех месяцев
     const current = new Date(startDate);
     for (let i = 0; i < 42; i++) {
       const y = current.getFullYear();
