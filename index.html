@@ -693,7 +693,7 @@ margin-left: auto;
     <button class="history-btn" id="undoBtn" title="Отменить (Ctrl+Z)">↶ Отмена</button>
     <button class="history-btn" id="redoBtn" title="Повторить (Ctrl+Y)">↷ Повтор</button>
     <span class="history-count" id="historyCount" title="Глубина истории">0 / 50</span>
-    <button class="file-btn" id="refreshFromCloudBtn" title="Загрузить последнюю версию расписания с Яндекс.Диска">☁️ Обновить</button>
+    <button class="file-btn" id="refreshFromCloudBtn" title="Загрузить расписание из файла schedule.json в репозитории">☁️ Обновить</button>
     <button class="file-btn primary" id="saveBtn">💾 Сохранить</button>
     <button class="file-btn" id="loadBtn">📂 Загрузить</button>
     <input type="file" id="fileInput" accept=".json" />
@@ -721,9 +721,10 @@ const VACATION_DAYS = 14;
 const HISTORY_MAX = 50;
 const history = { stack: [], index: -1 };
 
-// ====== АДРЕС ВАШЕГО ПУБЛИЧНОГО JSON НА ЯНДЕКС.ДИСКЕ ======
-// Сюда можно класть любой публичный файл JSON — форма та же, что делает кнопка «Сохранить»
-const CLOUD_PUBLIC_KEY = 'https://disk.360.yandex.ru/d/WlRmaKndZuBq9A';
+// ====== ПУТЬ К ФАЙЛУ РАСПИСАНИЯ В РЕПОЗИТОРИИ ======
+// Файл schedule.json должен лежать рядом с index.html в корне репозитория.
+// Если назовёте иначе — поменяйте имя здесь.
+const CLOUD_JSON_URL = './schedule.json';
 
 // DOM-элементы
 const grid = document.getElementById('calendarGrid');
@@ -1230,7 +1231,7 @@ function loadData(file) {
 }
 
 // =======================================================
-// ====== АВТО-ЗАГРУЗКА С ЯНДЕКС.ДИСКА ===================
+// ====== ЗАГРУЗКА РАСПИСАНИЯ ИЗ ФАЙЛА В РЕПОЗИТОРИИ ====
 // =======================================================
 function setCloudStatus(text, isError) {
   if (!cloudStatus) return;
@@ -1238,7 +1239,6 @@ function setCloudStatus(text, isError) {
   cloudStatus.style.color = isError ? '#cc4b4f' : '';
 }
 
-// Применяем JSON, полученный с облака, к состоянию приложения
 function applyCloudData(data) {
   const snap = {
     year: (data.view && typeof data.view.year === 'number') ? data.view.year : state.year,
@@ -1253,45 +1253,28 @@ function applyCloudData(data) {
     },
     viewMode: 'month',
   };
-  // Облачный снимок становится базовым состоянием (история сбрасывается)
   history.stack = [snap];
   history.index = 0;
   restore(snap);
 }
 
 async function loadScheduleFromCloud() {
-  const apiUrl = 'https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key='
-    + encodeURIComponent(CLOUD_PUBLIC_KEY);
-
   setCloudStatus('☁️ Загрузка…', false);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
-
   try {
-    // 1) Получаем прямую ссылку на скачивание файла
-    const resp = await fetch(apiUrl, {
-      referrerPolicy: 'no-referrer',
-      signal: controller.signal,
-    });
-    if (!resp.ok) throw new Error('API: ' + resp.status);
-    const meta = await resp.json();
-    if (!meta.href) throw new Error('Нет ссылки на скачивание');
-
-    // 2) Скачиваем сам JSON
-    const fileResp = await fetch(meta.href, { signal: controller.signal });
-    if (!fileResp.ok) throw new Error('Скачивание: ' + fileResp.status);
-    const data = await fileResp.json();
-
-    // 3) Применяем
+    const resp = await fetch(CLOUD_JSON_URL, { signal: controller.signal });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
     applyCloudData(data);
-    setCloudStatus('✓ Загружено с облака', false);
+    setCloudStatus('✓ Расписание загружено', false);
     setTimeout(() => setCloudStatus(''), 3000);
   } catch (err) {
-    console.error('Не удалось загрузить расписание с облака:', err);
+    console.error('Не удалось загрузить расписание:', err);
     if (err && err.name === 'AbortError') {
-      setCloudStatus('⏱ Облако не ответило — используйте «Загрузить»', true);
+      setCloudStatus('⏱ Файл не ответил — используйте «Загрузить»', true);
     } else {
-      setCloudStatus('⚠ Облако недоступно — используйте «Загрузить»', true);
+      setCloudStatus('⚠ Файл не найден — используйте «Загрузить»', true);
     }
   } finally {
     clearTimeout(timeoutId);
@@ -1379,13 +1362,11 @@ function init() {
   redoBtn.addEventListener('click', redo);
   screenshotBtn.addEventListener('click', captureScreenshot);
 
-  // Ручное обновление с облака (с подтверждением)
   refreshFromCloudBtn.addEventListener('click', () => {
-    if (!confirm('Загрузить последнюю версию расписания с Яндекс.Диска?\nНесохранённые изменения будут потеряны.')) return;
+    if (!confirm('Загрузить расписание из файла schedule.json?\nНесохранённые изменения будут потеряны.')) return;
     loadScheduleFromCloud();
   });
 
-  // Переключение месяц/год
   yearViewBtn.addEventListener('click', () => {
     state.viewMode = state.viewMode === 'year' ? 'month' : 'year';
     render();
@@ -1407,8 +1388,6 @@ function init() {
   });
 
   render();
-
-  // Автозагрузка расписания с Яндекс.Диска при открытии файла
   loadScheduleFromCloud();
 }
 init();
