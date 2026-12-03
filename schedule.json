@@ -91,7 +91,7 @@
     "2026-11-27": "blue",
     "2026-11-28": "blue",
     "2026-11-29": "green",
-    "2026-11-30": "red",
+    "2026-11-30": "green",
     "2026-12-01": "green",
     "2026-12-02": "blue",
     "2026-12-03": "blue",
@@ -499,5 +499,5 @@
     "month": 11
   },
   "selectedDate": "2026-11-30",
-  "selectedColor": "red"
+  "selectedColor": "green"
 }
