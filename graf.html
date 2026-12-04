@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>График смен</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+--bg-body: #eef2f7;
+--bg-card: #ffffff;
+--text-primary: #0b1a2e;
+--text-secondary: #1a2e44;
+--text-muted: #5b6f87;
+--text-faint: #b0c4db;
+--text-weekday: #5b6f87;
+--border-soft: #e9eff6;
+--border-medium: #dfe6f0;
+--border-strong: #d0dbe8;
+--bg-cell: #f8fbff;
+--bg-cell-other: #fafdff;
+--bg-cell-hover: #eef4fe;
+--bg-btn: #f0f4fc;
+--bg-btn-hover: #e2e9f4;
+--bg-primary: #1f344a;
+--bg-primary-hover: #152837;
+--text-on-primary: #ffffff;
+--shadow-card: 0 16px 40px rgba(0, 10, 30, 0.10);
+--shadow-primary: 0 6px 20px rgba(31, 52, 74, 0.2);
+--today-border: #b6cae0;
+--grid-line: rgba(180, 195, 215, 0.55);
+
+--red-bg: #e05a5e; --red-border: #cc4b4f; --red-text: #ffffff;
+--green-bg: #45a34b; --green-border: #3a8c40; --green-text: #ffffff;
+--blue-bg: #3f8ddd; --blue-border: #337ac6; --blue-text: #ffffff;
+
+--red-faded-bg: #f5d5d6;
+--green-faded-bg: #d5ecd6;
+--blue-faded-bg: #d5e6f5;
+--other-month-bg: #eef2f7;
+--other-month-text: #8a9bb0;
+}
+body.dark {
+--bg-body: #0d1117;
+--bg-card: #161b22;
+--text-primary: #e6edf3;
+--text-secondary: #c9d1d9;
+--text-muted: #8b949e;
+--text-faint: #484f58;
+--text-weekday: #b8c1cc;
+--border-soft: #21262d;
+--border-medium: #30363d;
+--border-strong: #3d444d;
+--bg-cell: #1c2128;
+--bg-cell-other: #161b22;
+--bg-cell-hover: #262c34;
+--bg-btn: #21262d;
+--bg-btn-hover: #2d333b;
+--bg-primary: #c9d1d9;
+--bg-primary-hover: #e6edf3;
+--text-on-primary: #0d1117;
+--shadow-card: 0 16px 40px rgba(0, 0, 0, 0.5);
+--shadow-primary: 0 6px 20px rgba(0, 0, 0, 0.4);
+--today-border: #484f58;
+--grid-line: rgba(120, 135, 155, 0.35);
+
+--red-bg: #8f3135; --red-border: #a8454a; --red-text: #ffffff;
+--green-bg: #2f6b34; --green-border: #3d8443; --green-text: #ffffff;
+--blue-bg: #27578f; --blue-border: #326bb0; --blue-text: #ffffff;
+
+--red-faded-bg: #3e2225;
+--green-faded-bg: #1e3022;
+--blue-faded-bg: #1d2c42;
+--other-month-bg: #1c2128;
+--other-month-text: #6e7681;
+}
+body {
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+background: var(--bg-body);
+display: flex;
+justify-content: center;
+align-items: flex-start;
+padding: 24px 16px;
+min-height: 100vh;
+transition: background 0.25s ease;
+}
+.app {
+max-width: 1100px;
+width: 100%;
+background: transparent;
+padding: 0;
+}
+#screenshotArea {
+background: var(--bg-card);
+border-radius: 28px;
+box-shadow: var(--shadow-card);
+padding: 20px 24px 16px;
+margin-bottom: 20px;
+transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+margin-bottom: 16px;
+flex-wrap: wrap;
+gap: 12px;
+}
+.cloud-status {
+font-size: 12px;
+font-weight: 500;
+color: var(--text-muted);
+white-space: nowrap;
+transition: color 0.2s ease;
+min-height: 1em;
+}
+.nav-group {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+margin-left: auto;
+}
+.nav-btn {
+background: var(--bg-btn);
+border: none;
+width: 38px;
+height: 38px;
+border-radius: 38px;
+font-size: 18px;
+cursor: pointer;
+transition: 0.15s;
+display: flex;
+align-items: center;
+justify-content: center;
+color: var(--text-primary);
+}
+.nav-btn:hover:not(:disabled) { background: var(--bg-btn-hover); }
+.nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.month-label {
+font-size: 18px;
+font-weight: 560;
+min-width: 120px;
+text-align: center;
+color: var(--text-primary);
+}
+.year-label {
+font-size: 16px;
+font-weight: 560;
+min-width: 60px;
+text-align: center;
+color: var(--text-primary);
+padding: 4px 10px;
+background: var(--bg-cell);
+border-radius: 20px;
+border: 1px solid var(--border-soft);
+}
+.nav-sep {
+width: 1px;
+height: 24px;
+background: var(--border-strong);
+margin: 0 4px;
+}
+
+.main-content {
+display: block;
+margin-bottom: 0;
+}
+.calendar-column { min-width: 0; }
+.weekdays {
+display: grid;
+grid-template-columns: repeat(7, 1fr);
+gap: 4px;
+margin-bottom: 6px;
+}
+.weekday {
+font-size: 12px;
+font-weight: 520;
+color: var(--text-weekday);
+text-align: center;
+padding: 6px 0 8px;
+letter-spacing: 0.3px;
+text-transform: uppercase;
+}
+.calendar {
+display: grid;
+grid-template-columns: repeat(7, 1fr);
+gap: 4px;
+margin-bottom: 8px;
+}
+.day-cell {
+position: relative;
+aspect-ratio: 4 / 3;
+border-radius: 10px;
+background: var(--bg-cell);
+border: 2px solid transparent;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 20px;
+font-weight: 600;
+letter-spacing: -0.02em;
+color: var(--text-secondary);
+transition: 0.12s ease, background 0.25s ease, color 0.25s ease;
+user-select: none;
+}
+.day-cell:not([data-dow="0"])::after {
+content: '';
+position: absolute;
+right: -3px;
+top: 18%;
+bottom: 18%;
+width: 1px;
+background: var(--grid-line);
+pointer-events: none;
+z-index: 1;
+transition: background 0.25s ease;
+}
+.day-cell.other-month { color: var(--text-faint); background: var(--bg-cell-other); }
+.day-cell.today { border-color: var(--today-border); }
+.week-separator {
+grid-column: 1 / -1;
+height: 4px;
+background: var(--border-strong);
+border-radius: 4px;
+margin: 4px 0;
+}
+
+/* Hover-эффекты: приятное подсвечивание при наведении */
+.day-cell:hover {
+  transform: scale(1.04);
+  z-index: 2;
+  box-shadow: 0 4px 14px rgba(20, 40, 70, 0.10);
+}
+.day-cell:not(.color-red):not(.color-green):not(.color-blue):hover {
+  background: var(--bg-cell-hover);
+}
+.day-cell.color-red:hover,
+.day-cell.color-green:hover,
+.day-cell.color-blue:hover {
+  filter: brightness(1.12);
+}
+.day-cell:active {
+  transform: scale(0.96);
+}
+
+.day-cell.color-red { background: var(--red-bg); border-color: var(--red-border); color: var(--red-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+.day-cell.color-green { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+.day-cell.color-blue { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue-text); text-shadow: 0 1px 1px rgba(0,0,0,0.12); }
+
+.control-row {
+display: flex;
+flex-wrap: wrap;
+gap: 16px 24px;
+margin: 12px 0 14px;
+align-items: center;
+padding-left: 24px;
+padding-right: 24px;
+}
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.action-btn {
+padding: 8px 20px;
+border: none;
+border-radius: 40px;
+font-size: 14px;
+font-weight: 560;
+background: var(--bg-btn);
+color: var(--text-primary);
+cursor: pointer;
+transition: 0.12s;
+display: flex;
+align-items: center;
+gap: 6px;
+}
+.action-btn:hover:not(:disabled) { background: var(--bg-btn-hover); transform: translateY(-1px); }
+.action-btn:active:not(:disabled) { transform: scale(0.96); }
+
+.file-actions {
+display: flex;
+gap: 8px;
+margin-top: 12px;
+justify-content: flex-end;
+align-items: center;
+flex-wrap: wrap;
+padding-left: 24px;
+padding-right: 24px;
+}
+.file-btn {
+padding: 6px 18px;
+border: 1px solid var(--border-strong);
+border-radius: 40px;
+background: var(--bg-card);
+font-size: 13px;
+font-weight: 500;
+color: var(--text-primary);
+cursor: pointer;
+transition: 0.12s;
+}
+.file-btn:hover { background: var(--bg-btn); }
+.theme-toggle {
+background: var(--bg-btn);
+border: 1px solid var(--border-medium);
+width: 40px;
+height: 40px;
+border-radius: 40px;
+font-size: 18px;
+cursor: pointer;
+transition: 0.15s;
+display: flex;
+align-items: center;
+justify-content: center;
+margin-left: auto;
+}
+.theme-toggle:hover { background: var(--bg-btn-hover); transform: rotate(15deg); }
+
+/* ===== ГОДОВОЙ ОБЗОР ===== */
+.year-view {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+.year-month {
+  background: var(--bg-cell);
+  border-radius: 12px;
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+  user-select: none;
+  align-self: start;
+}
+.year-month:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(20, 40, 70, 0.10);
+  border-color: var(--border-strong);
+}
+.year-month:active { transform: scale(0.99); }
+.year-month-title {
+  text-align: center;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+.year-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  margin-bottom: 2px;
+}
+.year-weekdays div {
+  text-align: center;
+  font-size: 8px;
+  font-weight: 500;
+  color: var(--text-weekday);
+  text-transform: uppercase;
+}
+.year-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  background: var(--border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.year-day-cell {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  transition: background 0.25s ease, color 0.25s ease;
+  border: none;
+}
+.year-day-cell.year-day-cell-other {
+  background: var(--other-month-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.year-day-cell-other.color-red {
+  background: var(--red-faded-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.year-day-cell-other.color-green {
+  background: var(--green-faded-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.year-day-cell-other.color-blue {
+  background: var(--blue-faded-bg);
+  color: var(--other-month-text);
+}
+.year-day-cell.color-red { background: var(--red-bg); color: var(--red-text); }
+.year-day-cell.color-green { background: var(--green-bg); color: var(--green-text); }
+.year-day-cell.color-blue { background: var(--blue-bg); color: var(--blue-text); }
+
+/* Легенда цветов — видна всегда */
+.year-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.year-legend .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.year-legend .legend-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+.legend-dot-red { background: var(--red-bg); }
+.legend-dot-green { background: var(--green-bg); }
+.legend-dot-blue { background: var(--blue-bg); }
+
+@media (max-width: 800px) {
+  #screenshotArea { padding: 16px; }
+  .control-row, .file-actions { padding-left: 16px; padding-right: 16px; }
+  .year-view { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 700px) {
+  .app { padding: 14px 12px 18px; }
+  .day-cell { aspect-ratio: 4 / 3; font-size: 17px; border-radius: 8px; }
+  .control-row { flex-direction: column; align-items: stretch; }
+  .actions { justify-content: center; }
+  .month-label { font-size: 16px; min-width: 100px; }
+  .nav-sep { display: none; }
+}
+@media (max-width: 480px) {
+  .day-cell { aspect-ratio: 4 / 3; font-size: 16px; }
+  .action-btn { font-size: 12px; padding: 6px 14px; }
+  .year-view { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div id="screenshotArea">
+    <div class="header">
+      <span class="cloud-status" id="cloudStatus"></span>
+      <div class="nav-group">
+        <button class="nav-btn" id="prevMonth" title="Предыдущий месяц">‹</button>
+        <span class="month-label" id="monthLabel">Сентябрь</span>
+        <button class="nav-btn" id="nextMonth" title="Следующий месяц">›</button>
+        <span class="nav-sep"></span>
+        <button class="nav-btn" id="prevYear" title="Предыдущий год">‹</button>
+        <span class="year-label" id="yearLabel">2026</span>
+        <button class="nav-btn" id="nextYear" title="Следующий год">›</button>
+      </div>
+    </div>
+    <div class="main-content" id="monthView">
+      <div class="calendar-column">
+        <div class="weekdays">
+          <div class="weekday">Пн</div>
+          <div class="weekday">Вт</div>
+          <div class="weekday">Ср</div>
+          <div class="weekday">Чт</div>
+          <div class="weekday">Пт</div>
+          <div class="weekday">Сб</div>
+          <div class="weekday">Вс</div>
+        </div>
+        <div class="calendar" id="calendarGrid"></div>
+      </div>
+    </div>
+    <div id="yearView" class="year-view" style="display: none;"></div>
+    <div id="yearLegend" class="year-legend">
+      <span class="legend-item"><span class="legend-dot legend-dot-red"></span> Вадим</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-green"></span> Саша</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-blue"></span> Сергей</span>
+    </div>
+  </div>
+
+  <div class="control-row">
+    <div class="actions">
+      <button class="action-btn" id="yearViewBtn">
+        <span>📅</span> Год
+      </button>
+    </div>
+  </div>
+
+  <div class="file-actions">
+    <button class="file-btn" id="screenshotBtn">📷 Скриншот</button>
+    <button class="theme-toggle" id="themeToggle" title="Переключить тему">🌙</button>
+  </div>
+</div>
+
+<script>
+(function() {
+'use strict';
+
+const state = {
+  year: 2026,
+  month: 8,
+  assignments: {},
+  viewMode: 'month', // 'month' | 'year'
+};
+const COLORS = ['red', 'green', 'blue'];
+
+// ====== ПУТЬ К ФАЙЛУ РАСПИСАНИЯ В РЕПОЗИТОРИИ ======
+// graf.html лежит рядом с schedule.json в корне того же репозитория
+const CLOUD_JSON_URL = './schedule.json';
+
+const grid = document.getElementById('calendarGrid');
+const monthLabel = document.getElementById('monthLabel');
+const yearLabel = document.getElementById('yearLabel');
+const prevBtn = document.getElementById('prevMonth');
+const nextBtn = document.getElementById('nextMonth');
+const prevYearBtn = document.getElementById('prevYear');
+const nextYearBtn = document.getElementById('nextYear');
+const themeToggle = document.getElementById('themeToggle');
+const screenshotBtn = document.getElementById('screenshotBtn');
+const monthView = document.getElementById('monthView');
+const yearView = document.getElementById('yearView');
+const yearViewBtn = document.getElementById('yearViewBtn');
+const cloudStatus = document.getElementById('cloudStatus');
+
+function applyTheme(theme) {
+  if (theme === 'dark') {
+    document.body.classList.add('dark');
+    themeToggle.textContent = '☀️';
+    themeToggle.title = 'Переключить на светлую тему';
+  } else {
+    document.body.classList.remove('dark');
+    themeToggle.textContent = '🌙';
+    themeToggle.title = 'Переключить на тёмную тему';
+  }
+}
+function toggleTheme() {
+  const isDark = document.body.classList.toggle('dark');
+  const theme = isDark ? 'dark' : 'light';
+  try { localStorage.setItem('schedule_theme', theme); } catch(e) {}
+  applyTheme(theme);
+}
+function loadTheme() {
+  let theme = 'light';
+  try { theme = localStorage.getItem('schedule_theme') || 'light'; } catch(e) {}
+  applyTheme(theme);
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function dateKey(year, month, day) { return `${year}-${pad(month + 1)}-${pad(day)}`; }
+
+// ----- Отрисовка месячного вида -----
+function renderMonthView() {
+  const { year, month, assignments } = state;
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  let startDow = firstDay.getDay();
+  startDow = (startDow === 0) ? 6 : startDow - 1;
+  let lastDow = lastDay.getDay();
+  lastDow = (lastDow === 0) ? 6 : lastDow - 1;
+  const startDate = new Date(firstDay);
+  startDate.setDate(firstDay.getDate() - startDow);
+  const endDate = new Date(lastDay);
+  endDate.setDate(lastDay.getDate() + (6 - lastDow));
+  const cells = [];
+  let current = new Date(startDate);
+  const today = new Date();
+  const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  while (current <= endDate) {
+    const y = current.getFullYear();
+    const m = current.getMonth();
+    const d = current.getDate();
+    const key = dateKey(y, m, d);
+    const color = assignments[key] || null;
+    const isOther = (m !== month);
+    const isToday = key === todayKey;
+    const dow = current.getDay();
+    cells.push({ day: d, month: m, year: y, key, isOther, isToday, color, dow });
+    if (current.getDay() === 0 && current < endDate) {
+      cells.push({ separator: true });
+    }
+    current.setDate(current.getDate() + 1);
+  }
+  grid.innerHTML = '';
+  for (const cell of cells) {
+    if (cell.separator) {
+      const sep = document.createElement('div');
+      sep.className = 'week-separator';
+      grid.appendChild(sep);
+      continue;
+    }
+    const div = document.createElement('div');
+    div.className = 'day-cell';
+    if (cell.isOther) div.classList.add('other-month');
+    if (cell.isToday) div.classList.add('today');
+    if (cell.color) div.classList.add('color-' + cell.color);
+    div.textContent = cell.day;
+    div.dataset.dow = cell.dow;
+    grid.appendChild(div);
+  }
+}
+
+// ----- Отрисовка годового вида -----
+function renderYearView() {
+  yearView.innerHTML = '';
+  const year = state.year;
+  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const weekdays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  for (let month = 0; month < 12; month++) {
+    const monthDiv = document.createElement('div');
+    monthDiv.className = 'year-month';
+    monthDiv.title = 'Открыть ' + monthNames[month];
+
+    monthDiv.addEventListener('click', () => {
+      state.month = month;
+      state.viewMode = 'month';
+      render();
+    });
+
+    const title = document.createElement('div');
+    title.className = 'year-month-title';
+    title.textContent = monthNames[month];
+    monthDiv.appendChild(title);
+
+    const weekdaysDiv = document.createElement('div');
+    weekdaysDiv.className = 'year-weekdays';
+    weekdays.forEach(wd => {
+      const d = document.createElement('div');
+      d.textContent = wd;
+      weekdaysDiv.appendChild(d);
+    });
+    monthDiv.appendChild(weekdaysDiv);
+
+    const daysDiv = document.createElement('div');
+    daysDiv.className = 'year-days';
+
+    const firstDay = new Date(year, month, 1);
+    let startDow = firstDay.getDay();
+    startDow = (startDow === 0) ? 6 : startDow - 1;
+    const numDays = new Date(year, month + 1, 0).getDate();
+
+    // 1. Ведущие дни предыдущего месяца (блеклые)
+    for (let i = 0; i < startDow; i++) {
+      const d = new Date(year, month, 1);
+      d.setDate(d.getDate() - (startDow - i));
+      const key = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+      const color = state.assignments[key];
+      const cell = document.createElement('div');
+      cell.className = 'year-day-cell year-day-cell-other';
+      if (color) cell.classList.add('color-' + color);
+      cell.textContent = d.getDate();
+      daysDiv.appendChild(cell);
+    }
+
+    // 2. Дни текущего месяца (яркие)
+    for (let day = 1; day <= numDays; day++) {
+      const key = dateKey(year, month, day);
+      const color = state.assignments[key];
+      const cell = document.createElement('div');
+      cell.className = 'year-day-cell';
+      if (color) cell.classList.add('color-' + color);
+      cell.textContent = day;
+      daysDiv.appendChild(cell);
+    }
+
+    // 3. Завершающие дни следующего месяца (блеклые) — до полной недели
+    const totalCells = startDow + numDays;
+    const trailing = (7 - (totalCells % 7)) % 7;
+    for (let i = 0; i < trailing; i++) {
+      const d = new Date(year, month + 1, 1);
+      d.setDate(d.getDate() + i);
+      const key = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+      const color = state.assignments[key];
+      const cell = document.createElement('div');
+      cell.className = 'year-day-cell year-day-cell-other';
+      if (color) cell.classList.add('color-' + color);
+      cell.textContent = d.getDate();
+      daysDiv.appendChild(cell);
+    }
+
+    monthDiv.appendChild(daysDiv);
+    yearView.appendChild(monthDiv);
+  }
+}
+
+function updateHeader() {
+  yearLabel.textContent = state.year;
+  if (state.viewMode === 'year') {
+    monthLabel.textContent = 'Год';
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    yearViewBtn.innerHTML = '<span>📅</span> Месяц';
+  } else {
+    monthLabel.textContent = formatMonth(state.month);
+    prevBtn.disabled = false;
+    nextBtn.disabled = false;
+    yearViewBtn.innerHTML = '<span>📅</span> Год';
+  }
+}
+
+function render() {
+  if (state.viewMode === 'year') {
+    monthView.style.display = 'none';
+    yearView.style.display = 'grid';
+    renderYearView();
+  } else {
+    monthView.style.display = 'block';
+    yearView.style.display = 'none';
+    renderMonthView();
+  }
+  updateHeader();
+}
+
+function formatMonth(month) {
+  const names = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  return `${names[month]}`;
+}
+
+function goToPrevMonth() {
+  state.month--;
+  if (state.month < 0) { state.month = 11; state.year--; }
+  render();
+}
+function goToNextMonth() {
+  state.month++;
+  if (state.month > 11) { state.month = 0; state.year++; }
+  render();
+}
+function goToPrevYear() {
+  state.year--;
+  render();
+}
+function goToNextYear() {
+  state.year++;
+  render();
+}
+
+// =======================================================
+// ====== ЗАГРУЗКА РАСПИСАНИЯ ИЗ schedule.json ===========
+// =======================================================
+function setCloudStatus(text, isError) {
+  if (!cloudStatus) return;
+  cloudStatus.textContent = text || '';
+  cloudStatus.style.color = isError ? '#cc4b4f' : '';
+}
+
+function applyCloudData(data) {
+  if (data.view && typeof data.view.year === 'number') state.year = data.view.year;
+  if (data.view && typeof data.view.month === 'number') state.month = data.view.month;
+  state.assignments = data.assignments || {};
+  render();
+}
+
+async function loadScheduleFromCloud() {
+  setCloudStatus('☁️ Загрузка…', false);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  try {
+    const url = CLOUD_JSON_URL + '?v=' + Date.now();
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    applyCloudData(data);
+    setCloudStatus('✓ Расписание загружено', false);
+    setTimeout(() => setCloudStatus(''), 3000);
+  } catch (err) {
+    console.error('Не удалось загрузить расписание:', err);
+    if (err && err.name === 'AbortError') {
+      setCloudStatus('⏱ Файл не ответил — перезагрузите страницу', true);
+    } else {
+      setCloudStatus('⚠ Расписание не найдено', true);
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// ----- Скриншот -----
+function captureScreenshot() {
+  const area = document.getElementById('screenshotArea');
+  if (!area) return;
+  void area.offsetHeight;
+  html2canvas(area, {
+    scale: 2,
+    backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-card').trim() || '#ffffff',
+    allowTaint: false,
+    useCORS: true,
+    logging: false,
+  }).then(canvas => {
+    let fileName;
+    if (state.viewMode === 'year') {
+      fileName = `year_${state.year}.png`;
+    } else {
+      const monthNames = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+      fileName = `${monthNames[state.month]}${String(state.year).slice(-2)}.png`;
+    }
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }).catch(err => {
+    console.error(err);
+  });
+}
+
+// ----- Инициализация -----
+function init() {
+  loadTheme();
+
+  prevBtn.addEventListener('click', goToPrevMonth);
+  nextBtn.addEventListener('click', goToNextMonth);
+  prevYearBtn.addEventListener('click', goToPrevYear);
+  nextYearBtn.addEventListener('click', goToNextYear);
+  themeToggle.addEventListener('click', toggleTheme);
+  screenshotBtn.addEventListener('click', captureScreenshot);
+
+  yearViewBtn.addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'year' ? 'month' : 'year';
+    render();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === 'ArrowLeft' && !ctrl) {
+      e.preventDefault();
+      if (state.viewMode === 'year') goToPrevYear(); else goToPrevMonth();
+    } else if (e.key === 'ArrowRight' && !ctrl) {
+      e.preventDefault();
+      if (state.viewMode === 'year') goToNextYear(); else goToNextMonth();
+    }
+  });
+
+  render();
+  loadScheduleFromCloud();
+}
+init();
+})();
+</script>
+</body>
+</html>
